@@ -1,0 +1,553 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Расписание 9-А · Виджет</title>
+  <!-- Подключаем Tailwind CSS -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <!-- Подключаем шрифт Inter -->
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['Inter', '-apple-system', 'BlinkMacSystemFont', 'sans-serif'],
+          },
+        },
+      },
+    };
+  </script>
+  <style>
+    body {
+      font-family: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
+      background-color: #000000;
+      color: #ffffff;
+      -webkit-font-smoothing: antialiased;
+    }
+    .tabular-nums {
+      font-variant-numeric: tabular-nums;
+    }
+  </style>
+</head>
+<body class="min-h-screen w-full flex flex-col items-center justify-center p-2 sm:p-4 bg-black select-none">
+
+  <!-- Основной контейнер виджета -->
+  <main class="w-full max-w-[540px] flex flex-col gap-2.5">
+
+    <!-- Переключатель дней недели -->
+    <nav id="dayTabs" class="flex items-center justify-between gap-1.5 bg-[#151517] border border-white/10 rounded-2xl p-1.5 shadow-lg">
+      <!-- Кнопки генерируются через JS -->
+    </nav>
+
+    <!-- Карточка виджета в стиле iOS Scriptable -->
+    <section class="w-full rounded-[26px] bg-gradient-to-b from-[#1C1C1E] to-[#121214] border border-white/10 shadow-2xl p-3.5 sm:p-5 relative overflow-hidden">
+      <!-- Мягкое декоративное свечение сверху -->
+      <div class="pointer-events-none absolute -top-20 -right-20 w-48 h-48 rounded-full bg-emerald-500/10 blur-3xl"></div>
+
+      <!-- Шапка виджета: Заголовок и текущая дата по МСК -->
+      <header class="flex items-center justify-between gap-2 mb-3">
+        <div class="flex items-center gap-2 min-w-0">
+          <h1 id="widgetTitle" class="text-sm sm:text-base font-bold tracking-tight text-white truncate">
+            Расписание · 9-А
+          </h1>
+          <span id="dayBadge" class="hidden text-[10px] font-semibold px-2 py-0.5 rounded-full bg-white/10 text-zinc-300 shrink-0"></span>
+        </div>
+        <div id="headerDate" class="text-[11px] sm:text-xs font-medium text-[#8E8E93] text-right shrink-0">
+          Загрузка...
+        </div>
+      </header>
+
+      <!-- Основное содержимое: 2 колонки (Слева уроки, справа МСК и таймер) -->
+      <div class="grid grid-cols-12 gap-3 sm:gap-4 items-stretch">
+
+        <!-- ЛЕВАЯ КОЛОНКА: Список уроков -->
+        <div class="col-span-7 sm:col-span-7 flex flex-col justify-between min-w-0">
+          <ul id="lessonsList" class="flex flex-col gap-1 sm:gap-1.5">
+            <!-- Уроки заполняются через JS -->
+          </ul>
+
+          <!-- Итоговое время учебного дня -->
+          <div id="daySummaryFooter" class="mt-2.5 pt-2 border-t border-white/10 flex items-center justify-between text-[10px] sm:text-[11px] text-[#8E8E93]">
+            <!-- Заполняется через JS -->
+          </div>
+        </div>
+
+        <!-- ПРАВАЯ КОЛОНКА: Московское время и статус уроков -->
+        <div class="col-span-5 sm:col-span-5 flex flex-col justify-between pl-2.5 sm:pl-3.5 border-l border-white/10 min-w-0">
+          <!-- Верхний блок: Живое время МСК -->
+          <div>
+            <div class="flex items-center gap-1 text-[10px] sm:text-[11px] font-medium text-[#8E8E93] mb-0.5">
+              <svg class="w-3 h-3 text-sky-400 shrink-0" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
+                <circle cx="12" cy="12" r="9"></circle>
+                <path stroke-linecap="round" stroke-linejoin="round" d="M12 7v5l3 2"></path>
+              </svg>
+              <span class="truncate">Время МСК</span>
+            </div>
+            <div class="flex items-baseline gap-1 tabular-nums">
+              <span id="mskClock" class="text-2xl sm:text-3xl font-extrabold tracking-tight text-white leading-none">
+                00:00
+              </span>
+              <span id="mskSeconds" class="text-xs sm:text-sm font-semibold text-[#636366] leading-none">
+                :00
+              </span>
+            </div>
+          </div>
+
+          <!-- Нижний блок: Таймер / Статус урока -->
+          <div id="statusBlock" class="mt-3 flex flex-col gap-1">
+            <!-- Динамический статус заполняется через JS -->
+          </div>
+        </div>
+
+      </div>
+    </section>
+  </main>
+
+  <script>
+    // =========================================================================
+    // 1. ДАННЫЕ: ЗВОНКИ (по 40 минут) И РАСПИСАНИЕ 9-А
+    // =========================================================================
+
+    const BELLS = [
+      { num: 1, start: "08:30", end: "09:10" },
+      { num: 2, start: "09:25", end: "10:05" },
+      { num: 3, start: "10:20", end: "11:00" },
+      { num: 4, start: "11:15", end: "11:55" },
+      { num: 5, start: "12:05", end: "12:45" },
+      { num: 6, start: "13:00", end: "13:40" },
+      { num: 7, start: "13:50", end: "14:30" },
+      { num: 8, start: "14:35", end: "15:15" },
+    ];
+
+    const SCHEDULE = {
+      1: [ // Понедельник
+        { num: 1, name: "Разговоры о важном", room: "" },
+        { num: 2, name: "Алгебра", room: "11" },
+        { num: 3, name: "География", room: "26" },
+        { num: 4, name: "Рус. язык", room: "5" },
+        { num: 5, name: "История", room: "25" },
+        { num: 6, name: "ФК", room: "" },
+        { num: 7, name: "ФК", room: "" },
+        { num: 8, name: "Физика", room: "40" },
+      ],
+      2: [ // Вторник
+        { num: 1, name: "Геометрия", room: "11" },
+        { num: 2, name: "Литература", room: "5" },
+        { num: 3, name: "Литература", room: "5" },
+        { num: 4, name: "ОБЗР", room: "12" },
+        { num: 5, name: "Химия", room: "15" },
+        { num: 6, name: "Подг. к ГИА (м)", room: "11" },
+      ],
+      3: [ // Среда
+        { num: 1, name: "Биология", room: "15" },
+        { num: 2, name: "Физика", room: "40" },
+        { num: 3, name: "История", room: "25" },
+        { num: 4, name: "Алгебра", room: "11" },
+        { num: 5, name: "Рус. язык", room: "5" },
+        { num: 6, name: "ВиСТ", room: "11" },
+        { num: 7, name: "Обществознание", room: "25" },
+        { num: 8, name: "ФК", room: "" },
+      ],
+      4: [ // Четверг
+        { num: 1, name: "Профориентация", room: "" },
+        { num: 2, name: "География", room: "26" },
+        { num: 3, name: "Литература", room: "5" },
+        { num: 4, name: "Труд", room: "маст" },
+        { num: 5, name: "Англ. язык", room: "10/16" },
+        { num: 6, name: "Англ. язык", room: "10/16" },
+        { num: 7, name: "Геометрия", room: "11" },
+        { num: 8, name: "Химия", room: "15" },
+      ],
+      5: [ // Пятница
+        { num: 1, name: "Англ / Информ", room: "10/21" },
+        { num: 2, name: "Информ / Англ", room: "21/16" },
+        { num: 3, name: "Рус. язык", room: "5" },
+        { num: 4, name: "Алгебра", room: "11" },
+        { num: 5, name: "Физика", room: "40" },
+        { num: 6, name: "Биология", room: "15" },
+        { num: 7, name: "Сев.ведение", room: "25" },
+        { num: 8, name: "Подг. к ГИА (р)", room: "5" },
+      ],
+    };
+
+    const DAYS_FULL = [
+      "Воскресенье", "Понедельник", "Вторник",
+      "Среда", "Четверг", "Пятница", "Суббота"
+    ];
+
+    const DAYS_SHORT = [
+      { id: 1, label: "Пн" },
+      { id: 2, label: "Вт" },
+      { id: 3, label: "Ср" },
+      { id: 4, label: "Чт" },
+      { id: 5, label: "Пт" },
+    ];
+
+    const MONTHS = [
+      "января", "февраля", "марта", "апреля", "мая", "июня",
+      "июля", "августа", "сентября", "октября", "ноября", "декабря"
+    ];
+
+    // =========================================================================
+    // 2. ВСПОМОГАТЕЛЬНЫЕ ФУНКЦИИ ВРЕМЕНИ (МСК = UTC+3)
+    // =========================================================================
+
+    function getMoscowNow() {
+      const now = new Date();
+      const utcMs = now.getTime() + now.getTimezoneOffset() * 60000;
+      return new Date(utcMs + 3 * 3600000);
+    }
+
+    function pad(num) {
+      return String(num).padStart(2, "0");
+    }
+
+    function toSeconds(timeStr) {
+      const [h, m] = timeStr.split(":").map(Number);
+      return h * 3600 + m * 60;
+    }
+
+    function formatMinutes(totalMins) {
+      if (totalMins >= 60) {
+        const h = Math.floor(totalMins / 60);
+        const m = totalMins % 60;
+        return m > 0 ? `${h} ч ${m} мин` : `${h} ч`;
+      }
+      return `${totalMins} мин`;
+    }
+
+    // Определяет текущий статус учебного дня по московскому времени
+    function analyzeTodayStatus(msk) {
+      const realDay = msk.getDay(); // 0=Вс, 1=Пн ... 6=Сб
+      const isWeekend = realDay === 0 || realDay === 6;
+
+      if (isWeekend) {
+        return { state: "weekend", realDay, isWeekend: true };
+      }
+
+      const lessons = SCHEDULE[realDay] || [];
+      if (lessons.length === 0) {
+        return { state: "done", realDay, isWeekend: false };
+      }
+
+      const nowSec = msk.getHours() * 3600 + msk.getMinutes() * 60 + msk.getSeconds();
+      const firstBell = BELLS[lessons[0].num - 1];
+      const lastBell = BELLS[lessons[lessons.length - 1].num - 1];
+
+      for (let i = 0; i < lessons.length; i++) {
+        const l = lessons[i];
+        const bell = BELLS[l.num - 1];
+        const startSec = toSeconds(bell.start);
+        const endSec = toSeconds(bell.end);
+
+        // Идёт урок
+        if (nowSec >= startSec && nowSec < endSec) {
+          const secToEnd = endSec - nowSec;
+          const minToEnd = Math.ceil(secToEnd / 60);
+
+          let nextLesson = null;
+          let minToNext = null;
+          if (i + 1 < lessons.length) {
+            const nl = lessons[i + 1];
+            const nBell = BELLS[nl.num - 1];
+            nextLesson = { ...nl, start: nBell.start, end: nBell.end };
+            minToNext = Math.ceil((toSeconds(nBell.start) - nowSec) / 60);
+          }
+
+          return {
+            state: "lesson",
+            realDay,
+            isWeekend: false,
+            current: { ...l, start: bell.start, end: bell.end },
+            next: nextLesson,
+            minToEnd,
+            minToNext,
+            dayEnd: lastBell.end,
+          };
+        }
+
+        // Перемена или до начала первого урока
+        if (nowSec < startSec) {
+          const secToNext = startSec - nowSec;
+          const minToNext = Math.ceil(secToNext / 60);
+          return {
+            state: i === 0 ? "before" : "break",
+            realDay,
+            isWeekend: false,
+            next: { ...l, start: bell.start, end: bell.end },
+            minToNext,
+            dayStart: firstBell.start,
+            dayEnd: lastBell.end,
+          };
+        }
+      }
+
+      // Все уроки на сегодня закончились
+      return {
+        state: "done",
+        realDay,
+        isWeekend: false,
+        dayStart: firstBell.start,
+        dayEnd: lastBell.end,
+      };
+    }
+
+    // =========================================================================
+    // 3. СОСТОЯНИЕ И ОТРИСОВКА ИНТЕРФЕЙСА
+    // =========================================================================
+
+    const initialMsk = getMoscowNow();
+    const initialDay = initialMsk.getDay();
+    let selectedDay = (initialDay >= 1 && initialDay <= 5) ? initialDay : 1;
+
+    function selectDay(dayId) {
+      selectedDay = dayId;
+      renderTabs();
+      updateApp();
+    }
+
+    function returnToToday() {
+      const msk = getMoscowNow();
+      const d = msk.getDay();
+      selectedDay = (d >= 1 && d <= 5) ? d : 1;
+      renderTabs();
+      updateApp();
+    }
+
+    function renderTabs() {
+      const container = document.getElementById("dayTabs");
+      const msk = getMoscowNow();
+      const todayId = msk.getDay();
+
+      container.innerHTML = DAYS_SHORT.map((d) => {
+        const isSelected = d.id === selectedDay;
+        const isToday = d.id === todayId;
+
+        const baseClasses = "flex-1 py-1.5 px-2 rounded-xl text-xs font-semibold transition-all duration-150 flex items-center justify-center gap-1 cursor-pointer";
+        const activeClasses = isSelected
+          ? "bg-white text-black shadow-sm"
+          : "text-[#8E8E93] hover:text-white hover:bg-white/5";
+
+        const dot = isToday
+          ? `<span class="w-1.5 h-1.5 rounded-full ${isSelected ? 'bg-emerald-500' : 'bg-emerald-400'}"></span>`
+          : "";
+
+        return `<button type="button" onclick="selectDay(${d.id})" class="${baseClasses} ${activeClasses}">${d.label}${dot}</button>`;
+      }).join("");
+    }
+
+    function updateApp() {
+      try {
+        const msk = getMoscowNow();
+        const realDay = msk.getDay();
+        const isWeekend = realDay === 0 || realDay === 6;
+        const isViewingToday = !isWeekend && selectedDay === realDay;
+
+        // 1. Обновляем часы МСК и дату
+        document.getElementById("mskClock").textContent = `${pad(msk.getHours())}:${pad(msk.getMinutes())}`;
+        document.getElementById("mskSeconds").textContent = `:${pad(msk.getSeconds())}`;
+        document.getElementById("headerDate").textContent =
+          `${DAYS_FULL[realDay]}, ${msk.getDate()} ${MONTHS[msk.getMonth()]}`;
+
+        // 2. Обновляем заголовок и бейдж
+        const titleEl = document.getElementById("widgetTitle");
+        const badgeEl = document.getElementById("dayBadge");
+        titleEl.textContent = "Расписание · 9-А";
+
+        if (isWeekend) {
+          badgeEl.textContent = DAYS_FULL[selectedDay];
+          badgeEl.classList.remove("hidden");
+        } else if (!isViewingToday) {
+          badgeEl.textContent = DAYS_FULL[selectedDay];
+          badgeEl.classList.remove("hidden");
+        } else {
+          badgeEl.classList.add("hidden");
+        }
+
+        // 3. Анализируем реальный статус сегодняшнего дня
+        const status = analyzeTodayStatus(msk);
+
+        // 4. Отрисовываем список уроков выбранного дня
+        const lessons = SCHEDULE[selectedDay] || [];
+        const nowSec = msk.getHours() * 3600 + msk.getMinutes() * 60 + msk.getSeconds();
+        const listEl = document.getElementById("lessonsList");
+
+        listEl.innerHTML = lessons.map((lesson) => {
+          const bell = BELLS[lesson.num - 1];
+          const isCurrent = isViewingToday && status.state === "lesson" && status.current.num === lesson.num;
+          const isNext = isViewingToday && (status.state === "break" || status.state === "before") && status.next.num === lesson.num;
+          const isPast = isViewingToday && nowSec >= toSeconds(bell.end);
+
+          let rowBg = "";
+          let timeColor = "text-[#8E8E93]";
+          let nameColor = "text-white";
+          let roomStyle = "bg-white/10 text-zinc-300";
+
+          if (isCurrent) {
+            rowBg = "bg-emerald-500/15 -mx-1.5 px-1.5 py-0.5 rounded-lg";
+            timeColor = "text-[#34C759] font-semibold";
+            nameColor = "text-[#34C759] font-bold";
+            roomStyle = "bg-emerald-500/25 text-emerald-300";
+          } else if (isNext) {
+            timeColor = "text-sky-400";
+            nameColor = "text-white font-semibold";
+          } else if (isPast) {
+            timeColor = "text-[#525257]";
+            nameColor = "text-[#636366]";
+            roomStyle = "bg-white/5 text-[#636366]";
+          }
+
+          const roomBadge = lesson.room
+            ? `<span class="text-[9px] sm:text-[10px] px-1.5 py-0.5 rounded-md font-medium shrink-0 ${roomStyle}">${lesson.room}</span>`
+            : "";
+
+          return `
+            <li class="flex items-center justify-between gap-1.5 text-[11px] sm:text-xs leading-tight ${rowBg}">
+              <div class="flex items-center gap-1.5 min-w-0">
+                <span class="tabular-nums text-[9.5px] sm:text-[10.5px] shrink-0 ${timeColor}">${bell.start}–${bell.end}</span>
+                <span class="truncate ${nameColor}">${lesson.name}</span>
+              </div>
+              ${roomBadge}
+            </li>
+          `;
+        }).join("");
+
+        // 5. Футер со временем начала и конца выбранного дня
+        const footerEl = document.getElementById("daySummaryFooter");
+        if (lessons.length > 0) {
+          const firstB = BELLS[lessons[0].num - 1];
+          const lastB = BELLS[lessons[lessons.length - 1].num - 1];
+          footerEl.innerHTML = `
+            <span>Уроков: <strong class="text-zinc-300">${lessons.length}</strong></span>
+            <span class="tabular-nums">с <strong class="text-zinc-300">${firstB.start}</strong> до <strong class="text-zinc-300">${lastB.end}</strong></span>
+          `;
+        } else {
+          footerEl.innerHTML = `<span>Нет уроков</span>`;
+        }
+
+        // 6. Отрисовываем правую колонку (Статус и таймеры)
+        const statusEl = document.getElementById("statusBlock");
+
+        // Если смотрим другой день (не сегодняшний)
+        if (!isViewingToday && !isWeekend) {
+          const firstB = BELLS[lessons[0].num - 1];
+          const lastB = BELLS[lessons[lessons.length - 1].num - 1];
+
+          let todayMini = "";
+          if (status.state === "lesson") {
+            todayMini = `Сейчас: ${status.current.name} (до ${status.current.end})`;
+          } else if (status.state === "break" || status.state === "before") {
+            todayMini = `Сегодня след.: ${status.next.name} в ${status.next.start}`;
+          } else {
+            todayMini = `Сегодня уроки окончены`;
+          }
+
+          statusEl.innerHTML = `
+            <div class="text-[10px] sm:text-[11px] font-semibold text-sky-400">
+              ${DAYS_FULL[selectedDay]}
+            </div>
+            <div class="text-sm sm:text-base font-bold text-white tabular-nums leading-snug">
+              ${firstB.start} – ${lastB.end}
+            </div>
+            <div class="text-[9.5px] sm:text-[10px] text-[#8E8E93] leading-tight mt-0.5">
+              ${todayMini}
+            </div>
+            <button type="button" onclick="returnToToday()" class="mt-2 w-full py-1.5 px-2 rounded-xl bg-white/10 hover:bg-white/15 active:scale-[0.98] text-[10px] sm:text-[11px] font-semibold text-white transition cursor-pointer">
+              Вернуться в сегодня
+            </button>
+          `;
+          return;
+        }
+
+        // Если сегодня выходной
+        if (status.state === "weekend") {
+          statusEl.innerHTML = `
+            <div class="text-[10.5px] sm:text-xs font-semibold text-[#34C759]">
+              Выходной
+            </div>
+            <div class="text-xl sm:text-2xl font-extrabold text-[#34C759] leading-tight">
+              Свободен!
+            </div>
+            <div class="text-[10px] sm:text-[11px] text-[#AEAEB2] leading-snug mt-0.5">
+              В понедельник к <span class="text-white font-semibold tabular-nums">08:30</span> МСК
+            </div>
+          `;
+          return;
+        }
+
+        // Если сейчас идёт урок
+        if (status.state === "lesson") {
+          const subLine = status.minToNext !== null
+            ? `До конца: <span class="text-white font-semibold">${status.minToEnd} мин</span> · До след.: <span class="text-white font-semibold">${status.minToNext} мин</span>`
+            : `До конца: <span class="text-white font-semibold">${status.minToEnd} мин</span> (последний)`;
+
+          statusEl.innerHTML = `
+            <div class="text-[10px] sm:text-[11px] font-semibold text-white truncate" title="${status.current.name}">
+              ${status.current.name}
+            </div>
+            <div class="text-[9.5px] sm:text-[10.5px] text-[#8E8E93] tabular-nums -mt-0.5">
+              ${status.current.start}–${status.current.end} МСК
+            </div>
+            <div class="text-xl sm:text-2xl font-extrabold text-[#34C759] tabular-nums leading-tight mt-0.5">
+              ${status.minToEnd} мин
+            </div>
+            <div class="text-[9.5px] sm:text-[10px] text-[#34C759]/90 font-medium tabular-nums">
+              Конец в ${status.current.end} МСК
+            </div>
+            <div class="text-[9.5px] sm:text-[10px] text-[#AEAEB2] leading-snug mt-0.5 tabular-nums">
+              ${subLine}
+            </div>
+          `;
+          return;
+        }
+
+        // Если сейчас перемена или время до начала первого урока
+        if (status.state === "break" || status.state === "before") {
+          const titleLabel = status.state === "before" ? "До 1-го урока" : "Перемена · До след.";
+          statusEl.innerHTML = `
+            <div class="text-[10px] sm:text-[11px] font-semibold text-[#34C759]">
+              ${titleLabel}
+            </div>
+            <div class="text-xl sm:text-2xl font-extrabold text-[#34C759] tabular-nums leading-tight">
+              ${formatMinutes(status.minToNext)}
+            </div>
+            <div class="text-[10px] sm:text-[11px] text-white font-medium truncate mt-0.5" title="${status.next.name}">
+              ${status.next.name}
+            </div>
+            <div class="text-[9.5px] sm:text-[10px] text-[#AEAEB2] tabular-nums">
+              ${status.next.start}–${status.next.end} МСК
+            </div>
+          `;
+          return;
+        }
+
+        // Если все уроки на сегодня закончились
+        statusEl.innerHTML = `
+          <div class="text-[10.5px] sm:text-xs font-semibold text-[#34C759]">
+            Уроки окончены
+          </div>
+          <div class="text-xl sm:text-2xl font-extrabold text-[#34C759] leading-tight">
+            Свободен!
+          </div>
+          <div class="text-[10px] sm:text-[11px] text-[#AEAEB2] leading-snug mt-0.5 tabular-nums">
+            Закончились в <span class="text-white font-semibold">${status.dayEnd}</span> МСК
+          </div>
+        `;
+      } catch (err) {
+        console.error("Ошибка обновления виджета:", err);
+      }
+    }
+
+    // Инициализация и обновление каждую секунду
+    renderTabs();
+    updateApp();
+    setInterval(() => {
+      updateApp();
+    }, 1000);
+  </script>
+</body>
+</html>
